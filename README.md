@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/araa47/wyoming_pocket_tts/actions/workflows/on-merge.yml"><img src="https://github.com/araa47/wyoming_pocket_tts/actions/workflows/on-merge.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/araa47/wyoming_pocket_tts/pkgs/container/wyoming_pocket_tts"><img src="https://img.shields.io/badge/ghcr.io-wyoming__pocket__tts-blue?logo=docker" alt="Docker"></a>
-  <a href="https://github.com/araa47/wyoming_pocket_tts/blob/main/LICENSE"><img src="https://img.shields.io/github/license/araa47/wyoming_pocket_tts" alt="License"></a>
-  <a href="https://github.com/araa47/wyoming_pocket_tts/releases"><img src="https://img.shields.io/github/v/release/araa47/wyoming_pocket_tts?include_prereleases&label=version" alt="Version"></a>
+  <a href="https://github.com/weedpump/wyoming_pocket_tts/actions/workflows/on-merge.yml"><img src="https://github.com/weedpump/wyoming_pocket_tts/actions/workflows/on-merge.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/weedpump/wyoming_pocket_tts/pkgs/container/wyoming_pocket_tts"><img src="https://img.shields.io/badge/ghcr.io-wyoming__pocket__tts-blue?logo=docker" alt="Docker"></a>
+  <a href="https://github.com/weedpump/wyoming_pocket_tts/blob/main/LICENSE"><img src="https://img.shields.io/github/license/weedpump/wyoming_pocket_tts" alt="License"></a>
+  <a href="https://github.com/weedpump/wyoming_pocket_tts/releases"><img src="https://img.shields.io/github/v/release/weedpump/wyoming_pocket_tts?include_prereleases&label=version" alt="Version"></a>
 </p>
 
 <p align="center">
@@ -19,11 +19,19 @@
 
 ---
 
+> **About this fork:** maintained by [weedpump](https://github.com/weedpump) for
+> use as a Home Assistant add-on. On top of upstream it adds [German text
+> normalization](#german-text-normalization) — numbers, dates, times, currencies
+> and units are spoken out instead of being skipped — and publishes its own
+> container images. The Wyoming server, the voice handling and the model come
+> from [araa47/wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts).
+
 ## Features
 
 - **Fast** — ~10x realtime on CPU, no GPU required; ~10-12x realtime with an optional NVIDIA GPU
 - **Voice Cloning** — clone any voice from 15-30 seconds of audio
 - **Multi-language** — English, French, German, Portuguese, Italian, and Spanish
+- **German Text Normalization** — German models speak numbers, dates, times, currencies and units correctly (`22,3 °C` → "zweiundzwanzig Komma drei Grad Celsius")
 - **Local** — 100% on-device, no cloud dependency
 - **Wyoming Compatible** — plug into Home Assistant voice pipelines
 - **Preset Voices** — expanded Pocket TTS preset catalog across supported languages
@@ -35,7 +43,7 @@
 1. Go to **Settings > Add-ons > Add-on Store**
 2. Click **...** > **Repositories** and add:
    ```
-   https://github.com/araa47/wyoming_pocket_tts
+   https://github.com/weedpump/wyoming_pocket_tts
    ```
 3. Install **Wyoming Pocket TTS**
 4. In **Configuration**, choose a `language` and set `voices`
@@ -52,7 +60,7 @@ docker run -d \
   --name pocket-tts \
   -p 10200:10200 \
   -v pocket-tts-voices:/share/tts-voices \
-  ghcr.io/araa47/wyoming_pocket_tts:latest
+  ghcr.io/weedpump/wyoming_pocket_tts:latest
 
 # For voice cloning, add your HuggingFace token:
 # -e HF_TOKEN=your_token_here
@@ -177,6 +185,46 @@ working without any configuration change.
 **Example prompt:**
 > "Hey, so I was thinking about dinner tonight. Maybe pasta? Or we could order something. What do you think? Oh, and don't forget we have that thing tomorrow morning."
 
+## German Text Normalization
+
+German models (`de`, `de_24l`) run the incoming text through a normalizer before
+generation, because Pocket TTS otherwise skips digits or reads them as a
+meaningless string of numbers.
+
+| Input | Spoken |
+|-------|--------|
+| `22,3 °C` | zweiundzwanzig Komma drei Grad Celsius |
+| `-5 °C` | minus fünf Grad Celsius |
+| `45 %` | fünfundvierzig Prozent |
+| `15:30 Uhr` | fünfzehn Uhr dreißig |
+| `Der 22. Dezember` | Der zweiundzwanzigste Dezember |
+| `Am 22. Dezember` | Am zweiundzwanzigsten Dezember |
+| `Am 01.01.2027` | Am ersten Januar zweitausendsiebenundzwanzig |
+| `Der 1. Advent` | Der erste Advent |
+| `Im 2. Stock` | Im zweiten Stock |
+| `3,50 €` | drei Euro fünfzig Cent |
+
+Covered constructs:
+
+- **Numbers** — integers, negative numbers, decimals, thousands separators and
+  leading-zero codes (`007` → "null null sieben"), plus ranges
+  (`2020–2025` → "zweitausendzwanzig bis zweitausendfünfundzwanzig").
+- **Dates and ordinals** — `01.01.2027`, `22.12.`, `22. Dezember` and `22. Dez.`
+  are spoken as dates, and the day is inflected from the preceding article or
+  preposition: `Der 22. Dezember` → "zweiundzwanzigste", `Am 22. Dezember` →
+  "zweiundzwanzigsten", `Im 2. Stock` → "zweiten", `In der 3. Etage` →
+  "dritten". Impossible dates such as `31.02.2027` are left alone.
+- **Times** — `15:30 Uhr`, `15:30`, `15.30 Uhr` and ranges like
+  `15:30-16:00 Uhr`; a redundant "Uhr" is dropped.
+- **Percentages, temperatures, currencies and measurements** — `45 %`,
+  `22,3 °C`, `70 °F`, `3,50 €`, `1,5 kg`, `2 h`, `30 km/h`, `90 GB`.
+- **Version numbers** — `Version 1.4.11` → "Version eins Punkt vier Punkt elf".
+
+Normalization only rewrites what it matches: abbreviations (`z. B.`, `Nr.`,
+`ca.`), hyphenated words (`E-Mail`), commas and sentence punctuation are kept,
+no extra pauses are inserted, and text without digits is returned unchanged.
+Non-German models are not touched at all.
+
 ## API
 
 The server speaks [Wyoming protocol](https://github.com/rhasspy/wyoming) on TCP port `10200`.
@@ -232,6 +280,7 @@ Each voice loads on first use (~2s). Add voice names to `preload_voices` (one pe
 
 ## Acknowledgements
 
+- [araa47](https://github.com/araa47) — the upstream [wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts) project this fork is based on
 - [Easton Potokar (@contagon)](https://github.com/contagon) — GPU/CUDA support ([#36](https://github.com/araa47/wyoming_pocket_tts/pull/36)) and safetensors voice samples ([#35](https://github.com/araa47/wyoming_pocket_tts/pull/35))
 - [Kyutai](https://kyutai.org/) — the Pocket TTS model
 - The [Wyoming](https://github.com/rhasspy/wyoming) / [Home Assistant](https://www.home-assistant.io) ecosystem

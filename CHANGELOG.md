@@ -2,6 +2,51 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.5.0] - 2026-12-27
+
+### Added
+- **German text normalization.** German models (`de`, `de_24l`) now spell out
+  numbers, dates, times, percentages, temperatures, currencies, measurements and
+  ranges before generation instead of handing digits and symbols to the model.
+  `22,3 °C` is spoken as "zweiundzwanzig Komma drei Grad Celsius", `-5 °C` as
+  "minus fünf Grad Celsius", `45 %` as "fünfundvierzig Prozent", `15:30 Uhr` as
+  "fünfzehn Uhr dreißig", `Am 01.01.2027` as "Am ersten Januar
+  zweitausendsiebenundzwanzig" and `3,50 €` as "drei Euro fünfzig Cent".
+  - Dates and ordinals are inflected from the preceding article or preposition
+    (`Der 22. Dezember` → "zweiundzwanzigste", `Am 22. Dezember` →
+    "zweiundzwanzigsten", `Im 2. Stock` → "zweiten"), invalid dates such as
+    `31.02.2027` are left alone, and version numbers are read component by
+    component (`1.4.11` → "eins Punkt vier Punkt elf").
+  - The normalizer only rewrites what it matches: abbreviations (`z. B.`,
+    `Nr.`), hyphenated words (`E-Mail`), commas and sentence punctuation are
+    preserved, no extra pauses are inserted, and text without digits is returned
+    unchanged. Non-German models are not touched, so existing English, French,
+    Portuguese, Italian and Spanish setups behave exactly as before.
+  - New dependency: `num2words` (German cardinal and ordinal words).
+  - Covered by unit tests for every construct plus handler regression tests that
+    assert what the model is actually asked to speak (`tests/test_text_normalization*.py`).
+
+### Changed
+- **Published as an independent fork** by
+  [weedpump](https://github.com/weedpump). The add-on metadata (`url`), the
+  repository metadata (maintainer) and the container image now point at
+  `github.com/weedpump/wyoming_pocket_tts` and
+  `ghcr.io/weedpump/wyoming_pocket_tts`; the add-on installs the published
+  multi-arch image instead of building locally. Upstream
+  ([araa47/wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts)) stays
+  credited in the README, the docs and the license.
+- `LICENSE` is now part of the repository (MIT, upstream copyright plus fork),
+  and tests keep the version in `pyproject.toml`, `config.yaml` and
+  `__init__.py` in sync with the published image reference.
+
+### Fixed
+- **`tokenizers` is pinned below 1.0.** `pocket-tts` 4.0.1 uses the tokenizers
+  0.x API (`Tokenizer.encode`, `.decode`, `.get_vocab_size`); tokenizers 1.x
+  moved those to a `CompiledTokenizer` created by `Tokenizer.compile()`, so
+  model loading fails with `AttributeError` on 1.0.0+. The upper bound keeps
+  lockfile and Docker builds on the working 0.23.x line instead of depending on
+  whatever the resolver happens to pick.
+
 ## [1.4.11] - 2026-11-08
 
 ### Security

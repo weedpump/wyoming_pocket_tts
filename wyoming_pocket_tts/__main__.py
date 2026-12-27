@@ -21,6 +21,7 @@ from .handler import (
     normalize_language,
     plan_voices,
 )
+from .text_normalization import is_german_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,6 +119,12 @@ async def main() -> None:
         model.sample_rate,
         args.device,
     )
+
+    if is_german_language(args.language):
+        _LOGGER.info(
+            "German text normalization enabled: numbers, dates, times, currency "
+            "and units are spoken out before generation"
+        )
 
     # Discover custom voices present in the voices directory (names only, no load).
     custom_voice_names = list_custom_voice_names(args.voices_dir)

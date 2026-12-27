@@ -6,7 +6,9 @@ on:
 
 env:
     REGISTRY: ghcr.io
-    IMAGE_NAME: ${{ github.repository }}
+    # Must match `image:` in config.yaml so the add-on pulls the image this
+    # workflow publishes. ghcr.io lowercases the repository path.
+    IMAGE_NAME: weedpump/wyoming_pocket_tts
 
 jobs:
     build:

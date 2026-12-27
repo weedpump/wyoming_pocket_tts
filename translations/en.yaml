@@ -8,6 +8,8 @@ configuration:
             Pocket TTS language model to load. Pick the language that matches your
             text and any custom voice samples. Supported: en, fr, de, pt, it, es
             (plus the 24-layer previews fr_24l, de_24l, pt_24l, it_24l, es_24l).
+            The German models (de, de_24l) additionally normalize numbers, dates,
+            times, currencies and units into spoken German words.
     voices:
         name: Voices to load
         description: >-

@@ -92,6 +92,28 @@ Voice cloning requires Hugging Face access to Kyutai's gated cloning weights.
 6. Paste the token into `hf_token` in the add-on Configuration tab
 7. Restart the add-on
 
+## German Text Normalization
+
+With `language` set to `de` or `de_24l`, incoming text is normalized before it
+is spoken, so numbers, dates, times, currencies and units are read out instead
+of being skipped:
+
+| Input | Spoken |
+|-------|--------|
+| `22,3 °C` | zweiundzwanzig Komma drei Grad Celsius |
+| `45 %` | fünfundvierzig Prozent |
+| `15:30 Uhr` | fünfzehn Uhr dreißig |
+| `Am 22. Dezember` | Am zweiundzwanzigsten Dezember |
+| `Am 01.01.2027` | Am ersten Januar zweitausendsiebenundzwanzig |
+| `Im 2. Stock` | Im zweiten Stock |
+| `3,50 €` | drei Euro fünfzig Cent |
+
+Dates and ordinals are inflected from the preceding word ("Der 22. Dezember" →
+"zweiundzwanzigste", "Am 22. Dezember" → "zweiundzwanzigsten"), version numbers
+are read component by component ("1.4.11" → "eins Punkt vier Punkt elf"), and
+abbreviations (`z. B.`, `Nr.`) as well as sentence punctuation are left
+untouched. Other languages are not affected.
+
 ## Adding Custom Voices
 
 Clone any voice from a short audio sample:
@@ -186,5 +208,6 @@ Home Assistant caches the voice list. After adding a new voice:
 
 ## Support
 
-- GitHub Issues: [github.com/araa47/wyoming_pocket_tts/issues](https://github.com/araa47/wyoming_pocket_tts/issues)
+- GitHub Issues: [github.com/weedpump/wyoming_pocket_tts/issues](https://github.com/weedpump/wyoming_pocket_tts/issues)
+- Upstream project: [github.com/araa47/wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts)
 - Pocket TTS Docs: [kyutai.org/tts](https://kyutai.org/tts)

@@ -11,6 +11,8 @@ from wyoming.info import Attribution, Describe, Info, TtsProgram, TtsVoice
 from wyoming.server import AsyncEventHandler
 from wyoming.tts import Synthesize
 
+from .text_normalization import normalize_text_for_language
+
 _LOGGER = logging.getLogger(__name__)
 
 # Process-wide lock serializing generation on the shared TTS model. Pocket TTS's
@@ -380,6 +382,11 @@ class PocketTTSEventHandler(AsyncEventHandler):
                 )
                 await self.write_event(AudioStop().event())
                 return True
+
+            # German models get their numbers, dates, times and units spelled out
+            # before generation: "22,3 °C" becomes "zweiundzwanzig Komma drei Grad
+            # Celsius". Other languages pass through unchanged.
+            text = normalize_text_for_language(text, self.cli_args.language)
 
             # Stream audio as it is produced, so Home Assistant can begin playback
             # while the rest is still being synthesized. Pocket TTS runs at ~real

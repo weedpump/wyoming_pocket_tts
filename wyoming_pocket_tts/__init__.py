@@ -1,3 +1,3 @@
 """Wyoming protocol server for Pocket TTS."""
 
-__version__ = "1.4.11"
+__version__ = "1.5.0"

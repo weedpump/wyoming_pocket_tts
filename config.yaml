@@ -3,13 +3,13 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration
 
 name: Wyoming Pocket TTS
-version: 1.4.11
+version: 1.5.0
 slug: wyoming_pocket_tts
 description: >-
     Fast, local text-to-speech with voice cloning using Kyutai Pocket TTS.
     Runs on CPU at ~10x realtime speed. Built-in voices work immediately;
     add a Hugging Face token only when using custom voice cloning.
-url: https://github.com/araa47/wyoming_pocket_tts
+url: https://github.com/weedpump/wyoming_pocket_tts
 arch:
     - amd64
     - aarch64
@@ -66,6 +66,7 @@ schema:
 panel_icon: mdi:text-to-speech
 panel_title: Pocket TTS
 
-# Documentation
-# Note: Remove or comment out 'image' line for local add-on builds
-# image: ghcr.io/araa47/wyoming-pocket-tts-{arch}
+# Container image published by .github/workflows/job-docker.yml as a
+# multi-architecture manifest (amd64 + aarch64).
+# Note: Remove or comment out the 'image' line for local add-on builds.
+image: ghcr.io/weedpump/wyoming_pocket_tts
