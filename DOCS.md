@@ -109,10 +109,11 @@ of being skipped:
 | `3,50 €` | drei Euro fünfzig Cent |
 
 Dates and ordinals are inflected from the preceding word ("Der 22. Dezember" →
-"zweiundzwanzigste", "Am 22. Dezember" → "zweiundzwanzigsten"), version numbers
-are read component by component ("1.4.11" → "eins Punkt vier Punkt elf"), and
-abbreviations (`z. B.`, `Nr.`) as well as sentence punctuation are left
-untouched. Other languages are not affected.
+"zweiundzwanzigste", "Am 22. Dezember" → "zweiundzwanzigsten", "Im 2. Stock" →
+"zweiten"), ISO dates (`2027-01-01`) and day ranges ("vom 1. bis 3. Januar") are
+read as dates, version numbers are read component by component ("1.4.11" →
+"eins Punkt vier Punkt elf"), and abbreviations (`z. B.`, `Nr.`) as well as
+sentence punctuation are left untouched. Other languages are not affected.
 
 ## Adding Custom Voices
 

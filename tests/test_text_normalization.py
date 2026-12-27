@@ -115,6 +115,10 @@ def test_temperatures(text, expected):
         ("5 Euro", "fünf Euro"),
         ("3,50 Euro", "drei Euro fünfzig Cent"),
         ("5,00 EUR", "fünf Euro"),
+        # German shorthand for a whole amount.
+        ("5,- €", "fünf Euro"),
+        ("5,- Euro", "fünf Euro"),
+        ("€ 5,-", "fünf Euro"),
         # No euro part: only the cents are spoken.
         ("0,50 €", "fünfzig Cent"),
         ("1 Cent", "ein Cent"),
@@ -229,12 +233,28 @@ def test_invalid_times_are_not_spoken_as_times(text):
         ),
         # Two-digit years are spoken as the number they are.
         ("Am 01.01.27", "Am ersten Januar siebenundzwanzig"),
-        ("Am 22.12.", "Am zweiundzwanzigsten Dezember"),
+        # A trailing dot closes the sentence.
+        ("Am 22.12.", "Am zweiundzwanzigsten Dezember."),
         ("Der 22. Dezember", "Der zweiundzwanzigste Dezember"),
         ("Am 22. Dezember", "Am zweiundzwanzigsten Dezember"),
         ("Am 22. Dez.", "Am zweiundzwanzigsten Dezember"),
         ("Im Dezember 2027", "Im Dezember zweitausendsiebenundzwanzig"),
         ("Am 29.02.2028", "Am neunundzwanzigsten Februar zweitausendachtundzwanzig"),
+        # ISO dates are a date, not a range.
+        (
+            "am 2027-01-01 um 9:00 Uhr",
+            "am ersten Januar " "zweitausendsiebenundzwanzig um neun Uhr",
+        ),
+        # Day ranges sharing one month.
+        ("vom 1. bis 3. Januar", "vom ersten bis dritten Januar"),
+        ("1.-3. Januar", "erster bis dritter Januar"),
+        (
+            "vom 24.–26. Dezember",
+            "vom vierundzwanzigsten bis " "sechsundzwanzigsten Dezember",
+        ),
+        # Prepositions that call for the dative.
+        ("bis 3. Januar", "bis dritten Januar"),
+        ("seit 3. Januar", "seit dritten Januar"),
     ],
 )
 def test_dates(text, expected):
@@ -248,12 +268,17 @@ def test_dates(text, expected):
         "Am 31.02.2027",
         "Am 00.01.2027",
         "Am 29.02.2027",  # 2027 is not a leap year
+        "2027-13-01",
+        "2027-02-30",
     ],
 )
 def test_invalid_dates_are_not_spoken_as_dates(text):
     result = normalize_german_text(text)
     for month in ("Januar", "Februar", "März", "April"):
         assert month not in result
+    # No digits and no leftover range wording either.
+    assert not any(character.isdigit() for character in result)
+    assert " bis " not in result
 
 
 def test_sentence_period_after_date_is_kept():
@@ -262,6 +287,21 @@ def test_sentence_period_after_date_is_kept():
     )
     assert normalize_german_text("Der 22. Dezember. Danach ist alles gut.") == (
         "Der zweiundzwanzigste Dezember. Danach ist alles gut."
+    )
+
+
+def test_sentence_period_after_numeric_day_month_is_kept():
+    """In "am 22.12." the dot is ambiguous: keep it when it closes a sentence."""
+    assert normalize_german_text("Am 22.12.") == "Am zweiundzwanzigsten Dezember."
+    assert normalize_german_text(
+        "Der 2. Advent ist am 10.12. Die Wohnung ist im 4. Stock."
+    ) == (
+        "Der zweite Advent ist am zehnten Dezember. "
+        "Die Wohnung ist im vierten Stock."
+    )
+    # Mid-sentence the dot belongs to the date notation and disappears.
+    assert normalize_german_text("Am 22.12. ist Feierabend.") == (
+        "Am zweiundzwanzigsten Dezember ist Feierabend."
     )
 
 
@@ -282,11 +322,18 @@ def test_sentence_period_after_date_is_kept():
         ("Der 3. Platz", "Der dritte Platz"),
         ("Die 2. Liga", "Die zweite Liga"),
         ("Das war das 1. Mal", "Das war das erste Mal"),
-        ("Der 2. Weltkrieg endete 1945", "Der zweite Weltkrieg endete "
-         "eintausendneunhundertfünfundvierzig"),
+        (
+            "Der 2. Weltkrieg endete 1945",
+            "Der zweite Weltkrieg endete " "eintausendneunhundertfünfundvierzig",
+        ),
         # No determiner, but a noun that is almost always ordinal.
         ("1. Advent", "erster Advent"),
         ("3. Platz", "dritter Platz"),
+        # Multi-digit ordinals.
+        ("Der 100. Geburtstag", "Der hundertste Geburtstag"),
+        ("Der 1000. Tag", "Der tausendste Tag"),
+        # A missing space after the dot is repaired.
+        ("im 2.Stock", "im zweiten Stock"),
     ],
 )
 def test_ordinals(text, expected):
@@ -309,6 +356,24 @@ def test_sentence_final_number_is_not_an_ordinal():
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # A plain preposition is followed by counts just as often as by ordinals,
+        # so it must not turn "4" into "vierten".
+        ("mit 4 Leuten", "mit vier Leuten"),
+        ("von 3 Tagen", "von drei Tagen"),
+        ("aus 4 Gründen", "aus vier Gründen"),
+        # Determiners and contractions still mark an ordinal.
+        ("Der 3. Platz", "Der dritte Platz"),
+        ("Am 3. Mai", "Am dritten Mai"),
+        ("Im 3. Stock", "Im dritten Stock"),
+    ],
+)
+def test_only_determiners_trigger_a_bare_ordinal(text, expected):
+    assert normalize_german_text(text) == expected
+
+
 # --------------------------------------------------------------------------- #
 # Version numbers
 # --------------------------------------------------------------------------- #
@@ -321,8 +386,10 @@ def test_sentence_final_number_is_not_an_ordinal():
         ("Version 1.4.11.", "Version eins Punkt vier Punkt elf."),
         ("v1.4.11", "veins Punkt vier Punkt elf"),
         ("1.4", "eins Punkt vier"),
-        ("1.4.11 und 0.5.14", "eins Punkt vier Punkt elf und null Punkt fünf "
-         "Punkt vierzehn"),
+        (
+            "1.4.11 und 0.5.14",
+            "eins Punkt vier Punkt elf und null Punkt fünf " "Punkt vierzehn",
+        ),
         ("Python 3.13", "Python drei Punkt dreizehn"),
         # English-style decimal: no comma, so it is read as two components.
         ("3.5", "drei Punkt fünf"),
@@ -335,7 +402,7 @@ def test_version_numbers(text, expected):
 def test_ambiguous_dotted_numbers_are_resolved_predictably():
     """Document how look-alike constructs are told apart."""
     # Padded day.month is a date ...
-    assert normalize_german_text("22.12.") == "zweiundzwanzigster Dezember"
+    assert normalize_german_text("22.12.") == "zweiundzwanzigster Dezember."
     assert normalize_german_text("22.12.27") == (
         "zweiundzwanzigster Dezember siebenundzwanzig"
     )
@@ -447,8 +514,19 @@ def test_german_languages_are_normalized(language):
 
 @pytest.mark.parametrize(
     "language",
-    ["en", "english", "fr", "french", "fr_24l", "pt", "italian", "es_24l",
-     "spanish", "", None],
+    [
+        "en",
+        "english",
+        "fr",
+        "french",
+        "fr_24l",
+        "pt",
+        "italian",
+        "es_24l",
+        "spanish",
+        "",
+        None,
+    ],
 )
 def test_non_german_languages_pass_through(language):
     text = "Es sind 22,3 °C, also 45 %."

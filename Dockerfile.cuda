@@ -18,10 +18,20 @@ ENV UV_SYSTEM_PYTHON=1 \
 # Install CUDA-enabled PyTorch (cu126 index). 2.14.1 is the newest torch the
 # cu126 index publishes (no 2.15 wheels there), so this stays one
 # minor behind the CPU image until the base image moves to a newer CUDA.
-COPY pyproject.toml .
+#
+# Everything else comes from uv.lock via `uv export --frozen`, which fails the
+# build when the lock is out of sync with pyproject.toml. torch, triton and the
+# CUDA runtime (nvidia-*, cuda-*) are filtered out and the export is installed
+# with --no-deps: the cu126 torch wheel pulls exactly the NVIDIA libraries it was
+# built against, and nothing else may drag in a different CUDA stack.
+COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
+    uv export --frozen --no-dev --no-emit-project --no-hashes \
+        -o /tmp/requirements.txt && \
+    grep -vE '^(torch|triton|nvidia-.+|cuda-.+)==' /tmp/requirements.txt \
+        > /tmp/requirements.locked.txt && \
     uv pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cu126 && \
-    uv pip install -r pyproject.toml
+    uv pip install --no-deps -r /tmp/requirements.locked.txt
 
 COPY wyoming_pocket_tts/ wyoming_pocket_tts/
 RUN --mount=type=cache,target=/root/.cache/uv \

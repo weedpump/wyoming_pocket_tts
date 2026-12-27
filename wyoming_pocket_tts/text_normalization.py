@@ -151,11 +151,49 @@ _DETERMINER_ENDINGS: dict[str, str] = {
     "zum": "en",
     "zur": "en",
     "beim": "en",
+    "bis": "en",
+    "ab": "en",
+    "seit": "en",
+    "nach": "en",
+    "von": "en",
+    "mit": "en",
+    "aus": "en",
+    "bei": "en",
+    "zu": "en",
 }
 
-# Endings that mark a determiner or preposition which turns the ordinal into an
-# adjective ("der 3. Platz", "am 3. Mai").
-_ORDINAL_TRIGGERS = frozenset(_DETERMINER_ENDINGS)
+# Words that make a bare "3." an ordinal on their own: determiners ("der 3.
+# Platz") and contractions ("am 3. Mai", "im 3. Stock"). Plain prepositions only
+# decide the inflection of a date or ordinal that is already recognised, because
+# they are followed by plain counts just as often ("mit 4 Leuten").
+_ORDINAL_TRIGGERS = frozenset(
+    {
+        "der",
+        "die",
+        "das",
+        "den",
+        "dem",
+        "des",
+        "dieser",
+        "diese",
+        "dieses",
+        "diesen",
+        "diesem",
+        "jeder",
+        "jede",
+        "jedes",
+        "jeden",
+        "jedem",
+        "am",
+        "im",
+        "ins",
+        "ans",
+        "vom",
+        "zum",
+        "zur",
+        "beim",
+    }
+)
 
 # Prepositions that turn a following "der" into the dative feminine article, so
 # "in der 3. Etage" is spoken as "dritten" rather than "dritte".
@@ -328,9 +366,7 @@ _ORDINAL_NOUNS = frozenset(
 )
 
 _WORD_BEFORE_RE = re.compile(r"([A-Za-zÄÖÜäöüß]+)[ \t]*$")
-_TWO_WORDS_BEFORE_RE = re.compile(
-    r"([A-Za-zÄÖÜäöüß]+)[ \t]+([A-Za-zÄÖÜäöüß]+)[ \t]*$"
-)
+_TWO_WORDS_BEFORE_RE = re.compile(r"([A-Za-zÄÖÜäöüß]+)[ \t]+([A-Za-zÄÖÜäöüß]+)[ \t]*$")
 
 
 def _preceding_word(text_before: str) -> str:
@@ -416,26 +452,34 @@ _MONTH_FORMS: dict[str, str] = {
 
 # Spelled-out month names; a trailing period after them is sentence punctuation
 # and must survive, unlike the period of an abbreviation ("22. Dez.").
-_FULL_MONTH_WORDS = frozenset(
-    name.lower() for name in _MONTH_NAMES
-) | {"jänner", "maerz"}
+_FULL_MONTH_WORDS = frozenset(name.lower() for name in _MONTH_NAMES) | {
+    "jänner",
+    "maerz",
+}
 
 _MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 
+# ISO dates ("2027-01-01") are read as dates; otherwise the range rule would
+# turn them into "2027 bis 01-01".
+_ISO_DATE_RE = re.compile(
+    r"(?<![\d-])(?P<year>\d{4})-(?P<month>\d{1,2})-(?P<day>\d{1,2})(?![\d-])"
+)
 _FULL_DATE_RE = re.compile(
-    r"(?<![\d.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>\d{4})"
-    r"(?!\d)(?!\.\d)"
+    r"(?<![\d.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>\d{4})" r"(?!\d)(?!\.\d)"
 )
 # Zero-padded day and month with a two-digit year ("01.01.27"). Unpadded
 # three-part numbers are read as version numbers instead, see
 # ``_VERSION_RE``.
 _SHORT_DATE_RE = re.compile(
-    r"(?<![\d.])(?P<day>\d{2})\.(?P<month>\d{2})\.(?P<year>\d{2})"
-    r"(?!\d)(?!\.\d)"
+    r"(?<![\d.])(?P<day>\d{2})\.(?P<month>\d{2})\.(?P<year>\d{2})" r"(?!\d)(?!\.\d)"
 )
-_DAY_MONTH_RE = re.compile(
-    r"(?<![\d.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?!\d)"
+# "vom 1. bis 3. Januar" and "1.-3. Januar": one month with two day ordinals that
+# share the inflection of the first day.
+_DAY_RANGE_MONTH_RE = re.compile(
+    r"(?<![\d.])(?P<day1>\d{1,2})\.[ \t]*(?:bis|[-–])[ \t]*"
+    r"(?P<day2>\d{1,2})\.[ \t]*(?P<month>[A-Za-zÄÖÜäöüß]+)(?P<dot>\.)?"
 )
+_DAY_MONTH_RE = re.compile(r"(?<![\d.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?!\d)")
 _DAY_MONTH_NAME_RE = re.compile(
     r"(?<![\d.])(?P<day>\d{1,2})\.[ \t]*(?P<month>[A-Za-zÄÖÜäöüß]+)(?P<dot>\.)?"
 )
@@ -489,6 +533,24 @@ def _replace_full_date(match: "re.Match[str]") -> str:
     return _date_words(match.string[: match.start()], day, month, match.group("year"))
 
 
+def _replace_iso_date(match: "re.Match[str]") -> str:
+    day, month, year = (
+        int(match.group("day")),
+        int(match.group("month")),
+        int(match.group("year")),
+    )
+    if _is_valid_date(day, month, year):
+        return _date_words(
+            match.string[: match.start()], day, month, match.group("year")
+        )
+    # Not a real date: speak the three parts so the digits still disappear and
+    # the range rule cannot glue them together ("2027-13-01").
+    return " ".join(
+        _spoken_number(part)
+        for part in (match.group("year"), match.group("month"), match.group("day"))
+    )
+
+
 def _replace_short_date(match: "re.Match[str]") -> str:
     day, month = int(match.group("day")), int(match.group("month"))
     year = 2000 + int(match.group("year"))
@@ -497,11 +559,49 @@ def _replace_short_date(match: "re.Match[str]") -> str:
     return _date_words(match.string[: match.start()], day, month, match.group("year"))
 
 
+def _replace_day_range_month(match: "re.Match[str]") -> str:
+    word = match.group("month")
+    canonical = _MONTH_FORMS.get(word.lower())
+    if canonical is None:
+        return match.group(0)
+    month = _MONTH_NAMES.index(canonical) + 1
+    first, last = int(match.group("day1")), int(match.group("day2"))
+    if not _is_valid_date(first, month) or not _is_valid_date(last, month):
+        return match.group(0)
+    ending = _ordinal_ending(match.string[: match.start()])
+    words = f"{_ordinal(first, ending)} bis {_ordinal(last, ending)} {canonical}"
+    trailing_dot = match.group("dot")
+    if trailing_dot and word.lower() in _FULL_MONTH_WORDS:
+        return f"{words}."
+    return words
+
+
+_SENTENCE_START_RE = re.compile(r"[ \t]+(?P<word>[A-Za-zÄÖÜäöüß][\w-]*)")
+
+
+def _ends_sentence(text: str, position: int) -> bool:
+    """Return True when the text after ``position`` starts a new sentence.
+
+    Used for notations whose final period is ambiguous: in "am 22.12." the dot
+    belongs to the date, in "am 22.12. Danach ..." it closes the sentence and has
+    to survive as punctuation.
+    """
+    rest = text[position:]
+    if not rest.strip():
+        return True
+    following = _SENTENCE_START_RE.match(rest)
+    return bool(following and following.group("word").lower() in _SENTENCE_STARTERS)
+
+
 def _replace_day_month(match: "re.Match[str]") -> str:
     day, month = int(match.group("day")), int(match.group("month"))
     if not _is_valid_date(day, month):
         return match.group(0)
-    return _date_words(match.string[: match.start()], day, month, None)
+    words = _date_words(match.string[: match.start()], day, month, None)
+    if _ends_sentence(match.string, match.end()):
+        # The dot was the sentence period, not part of the date notation.
+        return f"{words}."
+    return words
 
 
 def _replace_day_month_name(match: "re.Match[str]") -> str:
@@ -523,8 +623,10 @@ def _replace_day_month_name(match: "re.Match[str]") -> str:
 
 def _normalize_dates(text: str) -> str:
     """Speak German dates ("01.01.2027", "22.12.", "22. Dezember", "22. Dez.")."""
+    text = _ISO_DATE_RE.sub(_replace_iso_date, text)
     text = _FULL_DATE_RE.sub(_replace_full_date, text)
     text = _SHORT_DATE_RE.sub(_replace_short_date, text)
+    text = _DAY_RANGE_MONTH_RE.sub(_replace_day_range_month, text)
     text = _DAY_MONTH_RE.sub(_replace_day_month, text)
     return _DAY_MONTH_NAME_RE.sub(_replace_day_month_name, text)
 
@@ -567,9 +669,7 @@ def _normalize_times(text: str) -> str:
 _THOUSANDS_RE = re.compile(
     r"(?<![\d.,])(?P<number>\d{1,3}(?:\.\d{3})+)(?:,(?P<fraction>\d+))?(?![\d,])"
 )
-_VERSION_RE = re.compile(
-    r"(?<![\d.,])(?P<version>\d+(?:\.\d+){1,})(?!\d)(?!\.\d)"
-)
+_VERSION_RE = re.compile(r"(?<![\d.,])(?P<version>\d+(?:\.\d+){1,})(?!\d)(?!\.\d)")
 
 
 def _replace_thousands(match: "re.Match[str]") -> str:
@@ -599,12 +699,13 @@ def _normalize_versions(text: str) -> str:
 # --------------------------------------------------------------------------- #
 
 _ORDINAL_RE = re.compile(
-    r"(?<![\d.,])(?P<number>\d{1,3})\.[ \t]+(?P<word>[A-Za-zÄÖÜäöüß][\w-]*)"
+    r"(?<![\d.,])(?P<number>\d{1,4})\.[ \t]*(?P<word>[A-Za-zÄÖÜäöüß][\w-]*)"
 )
 
 
 def _replace_ordinal(match: "re.Match[str]") -> str:
     word = match.group("word")
+    number = int(match.group("number"))
     preceding = _preceding_word(match.string[: match.start()])
     is_ordinal = (
         preceding in _ORDINAL_TRIGGERS
@@ -613,8 +714,11 @@ def _replace_ordinal(match: "re.Match[str]") -> str:
     )
     if not is_ordinal or word.lower() in _SENTENCE_STARTERS:
         return match.group(0)
-    number = int(match.group("number"))
-    return f"{_ordinal(number, _ordinal_ending(match.string[: match.start()]))} {word}"
+    if word.lower() in _FULL_MONTH_WORDS and not 1 <= number <= 31:
+        # "2027. Dezember" is a broken date, not an ordinal.
+        return match.group(0)
+    ending = _ordinal_ending(match.string[: match.start()])
+    return f"{_ordinal(number, ending)} {word}"
 
 
 def _normalize_ordinals(text: str) -> str:
@@ -627,6 +731,8 @@ def _normalize_ordinals(text: str) -> str:
 # --------------------------------------------------------------------------- #
 
 _NUMBER_LITERAL = r"-?\d+(?:\.\d{3})*(?:,\d+)?"
+# German money shorthand also writes "5,- €" for a whole amount.
+_MONEY_LITERAL = r"-?\d+(?:\.\d{3})*(?:,\d+|,-)?"
 
 _PERCENT_RE = re.compile(
     rf"(?<![\w.,])(?P<number>{_NUMBER_LITERAL})[ \t]*%",
@@ -636,10 +742,10 @@ _TEMPERATURE_RE = re.compile(
     r"[ \t]*(?P<unit>[CF])?(?![A-Za-zÄÖÜäöüß])"
 )
 _CURRENCY_RE = re.compile(
-    rf"(?<![\w.,])(?P<number>{_NUMBER_LITERAL})[ \t]*"
+    rf"(?<![\w.,])(?P<number>{_MONEY_LITERAL})[ \t]*"
     r"(?P<symbol>€|EUR\b|Euro\b|Cent\b)"
 )
-_CURRENCY_PREFIX_RE = re.compile(rf"€[ \t]*(?P<number>{_NUMBER_LITERAL})")
+_CURRENCY_PREFIX_RE = re.compile(rf"€[ \t]*(?P<number>{_MONEY_LITERAL})")
 
 _TEMPERATURE_UNITS = {"C": "Grad Celsius", "F": "Grad Fahrenheit", None: "Grad"}
 
@@ -662,6 +768,9 @@ def _euro_words(literal: str) -> str:
 
     euros_literal, _, cents_literal = literal.partition(",")
     euros = int(euros_literal.replace(".", ""))
+    if cents_literal == "-":
+        # "5,- €": a whole amount written with a dash instead of cents.
+        cents_literal = ""
     if len(cents_literal) > 2:
         # Not a money amount; keep every digit instead of silently rounding.
         return f"{sign}{_spoken_number(literal)} Euro"
@@ -678,10 +787,10 @@ def _euro_words(literal: str) -> str:
 def _replace_currency(match: "re.Match[str]") -> str:
     literal = match.group("number")
     if match.group("symbol").lower() == "cent":
-        cents = int(literal.replace(".", "").replace(",", ""))
-        if "," not in literal:
-            return f"{_noun_cardinal(cents)} Cent"
-        return f"{_spoken_number(literal)} Cent"
+        amount = literal.removesuffix(",-")
+        if "," in amount:
+            return f"{_spoken_number(amount)} Cent"
+        return f"{_noun_cardinal(int(amount.replace('.', '')))} Cent"
     return _euro_words(literal)
 
 
@@ -797,9 +906,7 @@ def _normalize_measurements(text: str) -> str:
 # Generic numbers
 # --------------------------------------------------------------------------- #
 
-_NUMBER_RE = re.compile(
-    rf"(?<![\w.,])(?P<number>{_NUMBER_LITERAL})(?![\w,])"
-)
+_NUMBER_RE = re.compile(rf"(?<![\w.,])(?P<number>{_NUMBER_LITERAL})(?![\w,])")
 
 # Symbols that survive a range ("20-25 °C") or an unexpected layout. Their
 # spoken form is inserted with a separating space where one is missing.

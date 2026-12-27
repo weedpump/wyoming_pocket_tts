@@ -14,9 +14,11 @@ All notable changes to this project will be documented in this file.
   zweitausendsiebenundzwanzig" and `3,50 €` as "drei Euro fünfzig Cent".
   - Dates and ordinals are inflected from the preceding article or preposition
     (`Der 22. Dezember` → "zweiundzwanzigste", `Am 22. Dezember` →
-    "zweiundzwanzigsten", `Im 2. Stock` → "zweiten"), invalid dates such as
-    `31.02.2027` are left alone, and version numbers are read component by
-    component (`1.4.11` → "eins Punkt vier Punkt elf").
+    "zweiundzwanzigsten", `Im 2. Stock` → "zweiten", `In der 3. Etage` →
+    "dritten"); ISO dates (`2027-01-01`) and day ranges (`vom 1. bis 3. Januar`)
+    are spoken as dates too, invalid dates such as `31.02.2027` are left alone,
+    and version numbers are read component by component (`1.4.11` → "eins Punkt
+    vier Punkt elf").
   - The normalizer only rewrites what it matches: abbreviations (`z. B.`,
     `Nr.`), hyphenated words (`E-Mail`), commas and sentence punctuation are
     preserved, no extra pauses are inserted, and text without digits is returned
@@ -34,10 +36,20 @@ All notable changes to this project will be documented in this file.
   `ghcr.io/weedpump/wyoming_pocket_tts`; the add-on installs the published
   multi-arch image instead of building locally. Upstream
   ([araa47/wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts)) stays
-  credited in the README, the docs and the license.
-- `LICENSE` is now part of the repository (MIT, upstream copyright plus fork),
-  and tests keep the version in `pyproject.toml`, `config.yaml` and
-  `__init__.py` in sync with the published image reference.
+  credited in the README, the docs and this changelog, and no copyright line was
+  invented for the fork: upstream ships no `LICENSE` file, so the MIT
+  declaration in `pyproject.toml` remains the reference.
+- **Docker images are built from the lockfile.** Both Dockerfiles now
+  `uv export --frozen` the dependency set from `uv.lock` instead of resolving
+  `pyproject.toml` afresh, so an image can never ship a package version the lock
+  does not pin, and a stale lock fails the build. PyTorch stays a separate,
+  CPU-index (or cu126) install.
+- **Published images carry the Home Assistant labels** (`io.hass.type`,
+  `io.hass.name`, `io.hass.description`, `io.hass.url`, `io.hass.version`,
+  `io.hass.arch`), matching what the official build actions attach, so the
+  Supervisor recognises the image as a proper app image for both architectures.
+- Tests keep the version in `pyproject.toml`, `config.yaml` and `__init__.py` in
+  sync with the published image reference.
 
 ### Fixed
 - **`tokenizers` is pinned below 1.0.** `pocket-tts` 4.0.1 uses the tokenizers

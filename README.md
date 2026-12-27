@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/weedpump/wyoming_pocket_tts/actions/workflows/on-merge.yml"><img src="https://github.com/weedpump/wyoming_pocket_tts/actions/workflows/on-merge.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/weedpump/wyoming_pocket_tts/pkgs/container/wyoming_pocket_tts"><img src="https://img.shields.io/badge/ghcr.io-wyoming__pocket__tts-blue?logo=docker" alt="Docker"></a>
-  <a href="https://github.com/weedpump/wyoming_pocket_tts/blob/main/LICENSE"><img src="https://img.shields.io/github/license/weedpump/wyoming_pocket_tts" alt="License"></a>
+  <a href="https://github.com/weedpump/wyoming_pocket_tts/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
   <a href="https://github.com/weedpump/wyoming_pocket_tts/releases"><img src="https://img.shields.io/github/v/release/weedpump/wyoming_pocket_tts?include_prereleases&label=version" alt="Version"></a>
 </p>
 
@@ -209,15 +209,17 @@ Covered constructs:
 - **Numbers** — integers, negative numbers, decimals, thousands separators and
   leading-zero codes (`007` → "null null sieben"), plus ranges
   (`2020–2025` → "zweitausendzwanzig bis zweitausendfünfundzwanzig").
-- **Dates and ordinals** — `01.01.2027`, `22.12.`, `22. Dezember` and `22. Dez.`
-  are spoken as dates, and the day is inflected from the preceding article or
-  preposition: `Der 22. Dezember` → "zweiundzwanzigste", `Am 22. Dezember` →
-  "zweiundzwanzigsten", `Im 2. Stock` → "zweiten", `In der 3. Etage` →
-  "dritten". Impossible dates such as `31.02.2027` are left alone.
+- **Dates and ordinals** — `01.01.2027`, `2027-01-01`, `22.12.`,
+  `22. Dezember` and `22. Dez.` are spoken as dates, day ranges such as
+  `vom 1. bis 3. Januar` become "vom ersten bis dritten Januar", and the day is
+  inflected from the preceding article or preposition: `Der 22. Dezember` →
+  "zweiundzwanzigste", `Am 22. Dezember` → "zweiundzwanzigsten", `Im 2. Stock` →
+  "zweiten", `In der 3. Etage` → "dritten". Impossible dates such as
+  `31.02.2027` are left alone.
 - **Times** — `15:30 Uhr`, `15:30`, `15.30 Uhr` and ranges like
   `15:30-16:00 Uhr`; a redundant "Uhr" is dropped.
 - **Percentages, temperatures, currencies and measurements** — `45 %`,
-  `22,3 °C`, `70 °F`, `3,50 €`, `1,5 kg`, `2 h`, `30 km/h`, `90 GB`.
+  `22,3 °C`, `70 °F`, `3,50 €`, `5,- €`, `1,5 kg`, `2 h`, `30 km/h`, `90 GB`.
 - **Version numbers** — `Version 1.4.11` → "Version eins Punkt vier Punkt elf".
 
 Normalization only rewrites what it matches: abbreviations (`z. B.`, `Nr.`,
@@ -287,6 +289,9 @@ Each voice loads on first use (~2s). Add voice names to `preload_voices` (one pe
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT, declared in [`pyproject.toml`](pyproject.toml) — the license the upstream
+[wyoming_pocket_tts](https://github.com/araa47/wyoming_pocket_tts) project uses
+as well. Upstream authorship and the contributions listed above are kept intact;
+this fork adds no copyright line of its own.
 
 Pocket TTS is licensed under CC-BY-4.0 with usage restrictions. See the [model card](https://huggingface.co/kyutai/pocket-tts) for terms.

@@ -205,7 +205,9 @@ def test_streaming_framing_is_unchanged_for_normalized_text():
 
     assert AudioStart.is_type(handler.written[0].type)
     assert AudioStop.is_type(handler.written[-1].type)
-    chunk_events = [event for event in handler.written if AudioChunk.is_type(event.type)]
+    chunk_events = [
+        event for event in handler.written if AudioChunk.is_type(event.type)
+    ]
     assert len(chunk_events) == 3
     for event in chunk_events:
         assert len(AudioChunk.from_event(event).audio) == 4 * 2

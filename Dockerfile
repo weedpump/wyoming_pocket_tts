@@ -20,13 +20,24 @@ ENV UV_SYSTEM_PYTHON=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
 
-# Install CPU-only PyTorch first (avoids 15GB CUDA deps)
-# Then install project dependencies
-# Keep the torch pin in sync with uv.lock so images are reproducible.
-COPY pyproject.toml .
+# Install CPU-only PyTorch first (avoids 15GB CUDA deps), then the exact
+# dependency set from uv.lock. `uv export --frozen` fails the build when the lock
+# is out of sync with pyproject.toml, so the image can never ship a dependency
+# the lockfile does not pin.
+#
+# torch, triton and the CUDA runtime (nvidia-*, cuda-*) are filtered out of the
+# exported requirements because torch comes from the CPU index above and its CUDA
+# counterparts are not part of this image. The export is a complete closure, so
+# it is installed with --no-deps and nothing can pull the CUDA stack back in.
+# Keep the torch pin in sync with uv.lock (tests/test_packaging.py checks it).
+COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
+    uv export --frozen --no-dev --no-emit-project --no-hashes \
+        -o /tmp/requirements.txt && \
+    grep -vE '^(torch|triton|nvidia-.+|cuda-.+)==' /tmp/requirements.txt \
+        > /tmp/requirements.locked.txt && \
     uv pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu && \
-    uv pip install -r pyproject.toml
+    uv pip install --no-deps -r /tmp/requirements.locked.txt
 
 # Copy project source and install (non-editable for smaller image)
 COPY wyoming_pocket_tts/ wyoming_pocket_tts/
