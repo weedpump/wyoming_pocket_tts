@@ -4,6 +4,9 @@ name: On Merge
 on:
     push:
         branches: [main]
+    # Manual trigger, e.g. to republish the image for the current version after
+    # a failed run or to rebuild without a code change.
+    workflow_dispatch:
 
 jobs:
     test:
